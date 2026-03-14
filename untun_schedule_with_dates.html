@@ -1,0 +1,1533 @@
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🐷 豚豚的成长计划表</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, #FFF5F7 0%, #F0F9F0 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        .header {
+            text-align: center;
+            padding: 30px;
+            background: linear-gradient(135deg, #FFB6C1 0%, #98FB98 100%);
+            border-radius: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .header h1 { font-size: 2.5em; color: #fff; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); margin-bottom: 10px; }
+        .header p { color: #fff; font-size: 1.2em; opacity: 0.9; }
+
+        .db-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: bold;
+            z-index: 1001;
+        }
+        .db-status.online { background: #90EE90; color: #2E7D32; }
+        .db-status.offline { background: #FFB6C1; color: #C62828; }
+
+        .nav-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .nav-tab {
+            padding: 12px 25px;
+            background: #fff;
+            border: 3px solid #FFB6C1;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            color: #666;
+            transition: all 0.3s;
+        }
+        .nav-tab:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(255,182,193,0.3); }
+        .nav-tab.active { background: #FFB6C1; color: #fff; border-color: #FF69B4; }
+
+        .content-section { display: none; animation: fadeIn 0.5s; }
+        .content-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .card {
+            background: #fff;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+        .card-title {
+            font-size: 1.4em;
+            color: #333;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: bold;
+            flex-wrap: wrap;
+        }
+
+        /* 日期选择器样式 */
+        .date-selector {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #FFF0F5;
+            padding: 8px 15px;
+            border-radius: 12px;
+            border: 2px solid #FFB6C1;
+            margin-left: 10px;
+        }
+        .date-selector label {
+            font-size: 0.9em;
+            color: #666;
+            font-weight: normal;
+        }
+        .date-selector input[type="date"] {
+            border: 2px solid #FFB6C1;
+            border-radius: 8px;
+            padding: 5px 10px;
+            font-size: 0.9em;
+            font-family: inherit;
+            color: #333;
+            background: #fff;
+            cursor: pointer;
+        }
+        .date-selector input[type="date"]:focus {
+            outline: none;
+            border-color: #FF69B4;
+        }
+        .date-selector button {
+            background: #FF69B4;
+            color: #fff;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85em;
+            transition: all 0.3s;
+        }
+        .date-selector button:hover {
+            background: #FF1493;
+            transform: scale(1.05);
+        }
+
+        /* 环境准备清单 */
+        .env-checklist {
+            background: #FFF0F5;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            border: 2px solid #FFB6C1;
+        }
+        .env-checklist h3 { color: #666; margin-bottom: 15px; font-size: 1.1em; }
+        .env-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+            padding: 8px;
+            background: #fff;
+            border-radius: 8px;
+        }
+        .env-item input[type="checkbox"] { width: 20px; height: 20px; cursor: pointer; }
+        .env-item input[type="text"] {
+            flex: 1;
+            border: none;
+            border-bottom: 2px solid #ddd;
+            padding: 5px;
+            font-size: 1em;
+            background: transparent;
+        }
+        .env-item input[type="text"]:focus { outline: none; border-bottom-color: #FFB6C1; }
+
+        /* 计划表 */
+        .schedule-grid {
+            display: grid;
+            grid-template-columns: 150px repeat(7, 1fr);
+            gap: 8px;
+            overflow-x: auto;
+        }
+        .schedule-header {
+            background: #FFF0F5;
+            padding: 15px 5px;
+            text-align: center;
+            border-radius: 10px;
+            font-weight: bold;
+            color: #666;
+            min-width: 80px;
+        }
+        .schedule-header .emoji { font-size: 1.5em; display: block; margin-bottom: 5px; }
+        .schedule-header .date-display {
+            font-size: 0.75em;
+            color: #FF69B4;
+            font-weight: normal;
+            margin-top: 3px;
+        }
+
+        .task-label {
+            background: #FFE4E1;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: bold;
+            color: #666;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .task-label small { font-weight: normal; font-size: 0.8em; margin-top: 5px; color: #999; }
+        .task-label.bonus { background: #FFF8E1; color: #666; }
+
+        .check-cell {
+            background: #f9f9f9;
+            border: 2px solid #eee;
+            border-radius: 10px;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+        }
+        .check-cell:hover { border-color: #FFB6C1; background: #FFF0F5; }
+        .check-cell.checked { background: #90EE90; border-color: #32CD32; }
+        .check-cell.checked::after { content: "✓"; font-size: 2em; color: #fff; font-weight: bold; }
+        .check-cell.hint::before { content: ""; position: absolute; width: 30px; height: 30px; border: 2px dashed #ccc; border-radius: 50%; }
+
+        .time-slot {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            font-size: 0.7em;
+            background: rgba(255,255,255,0.8);
+            padding: 2px 6px;
+            border-radius: 10px;
+            color: #666;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .stat-box {
+            background: linear-gradient(135deg, #FFFACD 0%, #FFE4B5 100%);
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            border: 3px solid #FFD700;
+        }
+        .stat-box h3 { color: #B8860B; margin-bottom: 10px; }
+        .stat-box .amount { font-size: 2em; font-weight: bold; color: #333; }
+        .coin-display { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+        .coin {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #B8860B;
+            border: 2px solid #B8860B;
+        }
+        .coin.earned { background: linear-gradient(135deg, #90EE90 0%, #32CD32 100%); color: #fff; border-color: #228B22; }
+
+        .correction-area {
+            background: #FFF8E1;
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+            border: 2px solid #FFD700;
+        }
+
+        .bank-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        .piggy-bank {
+            background: #fff;
+            border-radius: 20px;
+            padding: 25px;
+            text-align: center;
+            border: 4px solid;
+            transition: transform 0.3s;
+        }
+        .piggy-bank:hover { transform: translateY(-5px); }
+        .piggy-bank.spend { border-color: #FFB6C1; }
+        .piggy-bank.save { border-color: #FFD700; }
+        .piggy-bank.share { border-color: #DDA0DD; }
+        .piggy-icon { font-size: 4em; margin: 20px 0; }
+        .bank-controls { display: flex; justify-content: center; gap: 10px; margin-top: 15px; }
+        .btn { padding: 8px 20px; border: none; border-radius: 20px; cursor: pointer; font-size: 1em; transition: all 0.3s; }
+        .btn-add { background: #90EE90; color: #fff; }
+        .btn-sub { background: #FFB6C1; color: #fff; }
+        .btn:hover { transform: scale(1.05); }
+        .amount { font-size: 2em; font-weight: bold; color: #333; margin: 10px 0; }
+
+        .goal-section {
+            background: linear-gradient(135deg, #FFFACD 0%, #FFE4B5 100%);
+            padding: 30px;
+            border-radius: 20px;
+            border: 4px solid #FFD700;
+            margin-top: 20px;
+        }
+        .progress-bar { display: flex; gap: 10px; margin: 20px 0; flex-wrap: wrap; justify-content: center; }
+        .progress-step {
+            width: 50px;
+            height: 50px;
+            background: #fff;
+            border: 3px solid #FFD700;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #B8860B;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .progress-step.completed { background: #FFD700; color: #fff; }
+
+        .plan-section {
+            background: #E8F5E9;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            border: 2px solid #90EE90;
+        }
+        .plan-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .plan-item {
+            background: #fff;
+            padding: 10px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid #ddd;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .plan-item:hover { border-color: #90EE90; }
+        .plan-item.selected { border-color: #90EE90; background: #E8F5E9; }
+
+        .record-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .record-table th, .record-table td { padding: 12px; text-align: left; border-bottom: 2px solid #eee; }
+        .record-table th { background: #F0F0F0; font-weight: bold; color: #666; }
+        .satisfaction-options { display: flex; gap: 15px; flex-wrap: wrap; }
+        .satisfaction-options label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            padding: 5px 10px;
+            border-radius: 15px;
+            transition: all 0.3s;
+        }
+        .satisfaction-options label:hover { background: #f0f0f0; }
+        .sat-5 { color: #4CAF50; }
+        .sat-4 { color: #8BC34A; }
+        .sat-3 { color: #FFC107; }
+        .sat-2 { color: #FF9800; }
+        .sat-1 { color: #F44336; }
+
+        .lesson-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+        .lesson-card { padding: 25px; border-radius: 20px; text-align: center; border: 3px solid; transition: all 0.3s; }
+        .lesson-card:hover { transform: translateY(-5px); box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
+        .lesson-card.earn { background: #E8F5E9; border-color: #4CAF50; }
+        .lesson-card.spend { background: #FCE4EC; border-color: #E91E63; }
+        .lesson-card.save { background: #FFF8E1; border-color: #FFC107; }
+        .lesson-card.share { background: #F3E5F5; border-color: #9C27B0; }
+        .lesson-icon { font-size: 3em; margin-bottom: 15px; }
+        .lesson-title { font-size: 1.3em; font-weight: bold; margin-bottom: 10px; color: #333; }
+        .lesson-desc { color: #666; margin-bottom: 15px; line-height: 1.6; }
+        .lesson-input { width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 10px; resize: vertical; min-height: 80px; font-family: inherit; }
+
+        .reflection-area { background: #F3E5F5; padding: 25px; border-radius: 20px; margin-top: 20px; border: 3px solid #9C27B0; }
+        .reflection-question { margin-bottom: 20px; }
+        .reflection-question label { display: block; margin-bottom: 8px; font-weight: bold; color: #333; }
+        .reflection-input { width: 100%; padding: 12px; border: 2px solid #CE93D8; border-radius: 10px; font-size: 1em; }
+
+        .parent-note { background: #FCE4EC; padding: 25px; border-radius: 20px; margin-top: 20px; border: 3px solid #F48FB1; }
+
+        .weekly-summary {
+            background: linear-gradient(135deg, #FFF0F5 0%, #FCE4EC 100%);
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            border: 4px solid #FFB6C1;
+        }
+        .summary-emoji { font-size: 4em; margin-bottom: 15px; }
+        .summary-text { font-size: 1.3em; color: #666; margin-bottom: 20px; }
+        .share-btn {
+            background: #FF69B4;
+            color: #fff;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1.1em;
+            cursor: pointer;
+        }
+
+        .history-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .history-tab {
+            padding: 8px 20px;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .history-tab.active { background: #FFB6C1; color: #fff; }
+        .history-item {
+            background: #f9f9f9;
+            border-left: 4px solid #FFB6C1;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 0 10px 10px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .history-date { font-weight: bold; color: #666; }
+        .history-coins { color: #FF69B4; font-weight: bold; }
+        .month-summary {
+            background: #FFF8E1;
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+            border: 3px solid #FFD700;
+        }
+
+        /* 历史筛选器 */
+        .history-filter {
+            background: #FFF0F5;
+            padding: 15px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            border: 2px solid #FFB6C1;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .history-filter label {
+            font-weight: bold;
+            color: #666;
+        }
+        .history-filter select, .history-filter input {
+            padding: 8px 12px;
+            border: 2px solid #FFB6C1;
+            border-radius: 8px;
+            font-family: inherit;
+        }
+        .history-filter button {
+            background: #FF69B4;
+            color: #fff;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .print-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            padding: 15px 30px;
+            background: #FF69B4;
+            color: #fff;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.1em;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255,105,180,0.4);
+            z-index: 1000;
+        }
+
+        @media (max-width: 768px) {
+            .schedule-grid { grid-template-columns: 120px repeat(7, minmax(50px, 1fr)); font-size: 0.85em; }
+            .task-label { font-size: 0.85em; padding: 10px; }
+            .header h1 { font-size: 1.8em; }
+            .nav-tab { padding: 10px 20px; font-size: 0.9em; }
+            .date-selector { margin-left: 0; margin-top: 10px; width: 100%; justify-content: center; }
+            .card-title { flex-direction: column; align-items: flex-start; }
+        }
+
+        @media print {
+            body { background: #fff; padding: 0; }
+            .nav-tabs, .print-btn, .bank-controls, .db-status, .date-selector button { display: none !important; }
+            .content-section { display: block !important; page-break-after: always; }
+            .card { box-shadow: none; border: 2px solid #eee; }
+        }
+    </style>
+</head>
+<body>
+    <div class="db-status offline" id="dbStatus">离线模式</div>
+
+    <div class="container">
+        <div class="header">
+            <h1>🐷 豚豚的成长计划表</h1>
+            <p>蒙特梭利教育 | 好习惯养成 | 财商启蒙</p>
+        </div>
+
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="showSection('schedule')">📅 每周计划</button>
+            <button class="nav-tab" onclick="showSection('bank')">🏦 豚豚银行</button>
+            <button class="nav-tab" onclick="showSection('lesson')">📚 财商课堂</button>
+            <button class="nav-tab" onclick="showSection('summary')">🏆 周总结</button>
+            <button class="nav-tab" onclick="showSection('history')">📊 历史统计</button>
+        </div>
+
+        <!-- 1. 每周计划 -->
+        <div id="schedule" class="content-section active">
+            <div class="env-checklist">
+                <h3>📋 本周环境准备（周日晚上完成）</h3>
+                <div class="env-item">
+                    <input type="checkbox" id="env1">
+                    <input type="text" value="手工材料已分类摆放（低矮收纳盒+图片标签）" placeholder="填写环境准备项">
+                </div>
+                <div class="env-item">
+                    <input type="checkbox" id="env2">
+                    <input type="text" value="跳跃音乐/计数歌已准备好" placeholder="填写环境准备项">
+                </div>
+                <div class="env-item">
+                    <input type="checkbox" id="env3">
+                    <input type="text" value="单车和护具已检查，放在固定位置" placeholder="填写环境准备项">
+                </div>
+                <div class="env-item">
+                    <input type="checkbox" id="env4">
+                    <input type="text" value="思维练习册放在豚豚可以自己拿取的地方" placeholder="填写环境准备项">
+                </div>
+                <div class="env-item">
+                    <input type="checkbox" id="env5">
+                    <input type="text" placeholder="+ 添加其他准备项">
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    📅 第 <input type="number" id="weekNum" value="1" style="width:60px;padding:5px;border:2px solid #FFB6C1;border-radius:8px;text-align:center;" onchange="saveWeekNum()"> 周计划表
+
+                    <!-- 日期选择器 -->
+                    <div class="date-selector">
+                        <label>📆 本周开始日期：</label>
+                        <input type="date" id="weekStartDate" onchange="updateWeekDates()">
+                        <button onclick="setToday()">设为今天</button>
+                    </div>
+
+                    <span style="margin-left:auto;color:#999;font-size:0.7em;">点击格子打卡 ✓ | 特别奖励不计入进度</span>
+                </div>
+
+                <div class="schedule-grid">
+                    <div class="schedule-header">任务 / 日期</div>
+                    <div class="schedule-header">
+                        <span class="emoji">🤸</span>周一
+                        <div class="date-display" id="date-mon">--/--</div>
+                    </div>
+                    <div class="schedule-header">
+                        <span class="emoji">🚴</span>周二
+                        <div class="date-display" id="date-tue">--/--</div>
+                    </div>
+                    <div class="schedule-header">
+                        <span class="emoji">🤸</span>周三
+                        <div class="date-display" id="date-wed">--/--</div>
+                    </div>
+                    <div class="schedule-header">
+                        <span class="emoji">🚴</span>周四
+                        <div class="date-display" id="date-thu">--/--</div>
+                    </div>
+                    <div class="schedule-header">
+                        <span class="emoji">🤸</span>周五
+                        <div class="date-display" id="date-fri">--/--</div>
+                    </div>
+                    <div class="schedule-header">
+                        <span class="emoji">🌟</span>周六
+                        <div class="date-display" id="date-sat">--/--</div>
+                    </div>
+                    <div class="schedule-header">
+                        <span class="emoji">🏦</span>周日
+                        <div class="date-display" id="date-sun">--/--</div>
+                    </div>
+
+                    <div class="task-label">🛏️ 自理小达人<small>穿衣洗漱+整理书包</small></div>
+                    <div class="check-cell" data-task="自理" data-day="周一" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="自理" data-day="周二" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="自理" data-day="周三" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="自理" data-day="周四" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="自理" data-day="周五" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="自理" data-day="周六" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="自理" data-day="周日" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+
+                    <div class="task-label">🍽️ 家务小帮手<small>摆餐具+收碗筷</small></div>
+                    <div class="check-cell" data-task="家务" data-day="周一" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="家务" data-day="周二" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="家务" data-day="周三" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="家务" data-day="周四" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="家务" data-day="周五" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="家务" data-day="周六" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="家务" data-day="周日" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+
+                    <div class="task-label">⚡ 马上行动<small>起床→穿衣不拖拉</small></div>
+                    <div class="check-cell" data-task="不拖拉早" data-day="周一" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">早</span></div>
+                    <div class="check-cell" data-task="不拖拉早" data-day="周二" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">早</span></div>
+                    <div class="check-cell" data-task="不拖拉早" data-day="周三" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">早</span></div>
+                    <div class="check-cell" data-task="不拖拉早" data-day="周四" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">早</span></div>
+                    <div class="check-cell" data-task="不拖拉早" data-day="周五" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">早</span></div>
+                    <div class="check-cell" data-task="不拖拉早" data-day="周六" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">早</span></div>
+                    <div class="check-cell" data-task="不拖拉早" data-day="周日" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">早</span></div>
+
+                    <div class="task-label">⚡ 马上行动<small>晚上→洗漱不拖拉</small></div>
+                    <div class="check-cell" data-task="不拖拉晚" data-day="周一" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">晚</span></div>
+                    <div class="check-cell" data-task="不拖拉晚" data-day="周二" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">晚</span></div>
+                    <div class="check-cell" data-task="不拖拉晚" data-day="周三" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">晚</span></div>
+                    <div class="check-cell" data-task="不拖拉晚" data-day="周四" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">晚</span></div>
+                    <div class="check-cell" data-task="不拖拉晚" data-day="周五" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">晚</span></div>
+                    <div class="check-cell" data-task="不拖拉晚" data-day="周六" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">晚</span></div>
+                    <div class="check-cell" data-task="不拖拉晚" data-day="周日" data-coins="1" data-count="1" onclick="toggleCheck(this)"><span class="time-slot">晚</span></div>
+
+                    <div class="task-label">🤸 跳跃小健将<small>放学跳跃100下</small></div>
+                    <div class="check-cell hint" data-task="跳跃" data-day="周一" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="跳跃" data-day="周二" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell hint" data-task="跳跃" data-day="周三" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="跳跃" data-day="周四" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell hint" data-task="跳跃" data-day="周五" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="跳跃" data-day="周六" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="跳跃" data-day="周日" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+
+                    <div class="task-label">🚴 骑行小勇士<small>踩单车20分钟</small></div>
+                    <div class="check-cell" data-task="骑行" data-day="周一" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell hint" data-task="骑行" data-day="周二" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="骑行" data-day="周三" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell hint" data-task="骑行" data-day="周四" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="骑行" data-day="周五" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell hint" data-task="骑行" data-day="周六" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="骑行" data-day="周日" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+
+                    <div class="task-label">📖 专注学习<small>手工或思维练习</small></div>
+                    <div class="check-cell" data-task="专注学习" data-day="周一" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="专注学习" data-day="周二" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="专注学习" data-day="周三" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="专注学习" data-day="周四" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="专注学习" data-day="周五" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="专注学习" data-day="周六" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="专注学习" data-day="周日" data-coins="2" data-count="1" onclick="toggleCheck(this)"></div>
+
+                    <div class="task-label">📚 阅读小明星<small>睡前阅读15分钟</small></div>
+                    <div class="check-cell" data-task="阅读" data-day="周一" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="阅读" data-day="周二" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="阅读" data-day="周三" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="阅读" data-day="周四" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="阅读" data-day="周五" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="阅读" data-day="周六" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="阅读" data-day="周日" data-coins="1" data-count="1" onclick="toggleCheck(this)"></div>
+
+                    <div class="task-label bonus">🌟 特别奖励<small>主动帮助Bonus</small></div>
+                    <div class="check-cell" data-task="奖励" data-day="周一" data-coins="1" data-count="0" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="奖励" data-day="周二" data-coins="1" data-count="0" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="奖励" data-day="周三" data-coins="1" data-count="0" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="奖励" data-day="周四" data-coins="1" data-count="0" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="奖励" data-day="周五" data-coins="1" data-count="0" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="奖励" data-day="周六" data-coins="1" data-count="0" onclick="toggleCheck(this)"></div>
+                    <div class="check-cell" data-task="奖励" data-day="周日" data-coins="1" data-count="0" onclick="toggleCheck(this)"></div>
+                </div>
+
+                <div class="correction-area">
+                    <h3>🔄 诚实修正区</h3>
+                    <p style="margin-bottom:10px;color:#666;">发现漏打或错打？没关系，诚实面对自己，现在补上：</p>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                        <span>我漏打了</span>
+                        <select id="correctDay" style="padding:5px;border-radius:5px;border:2px solid #FFD700;">
+                            <option>周一</option><option>周二</option><option>周三</option><option>周四</option>
+                            <option>周五</option><option>周六</option><option>周日</option>
+                        </select>
+                        <span>的</span>
+                        <select id="correctTask" style="padding:5px;border-radius:5px;border:2px solid #FFD700;">
+                            <option>自理</option><option>家务</option><option>不拖拉-早</option><option>不拖拉-晚</option>
+                            <option>跳跃</option><option>骑行</option><option>专注学习</option><option>阅读</option>
+                        </select>
+                        <button class="btn btn-add" onclick="addCorrection()">补上打卡</button>
+                    </div>
+                    <textarea id="correctReason" placeholder="原因（可选）：昨天太累了忘记打卡..." style="width:100%;margin-top:10px;padding:10px;border:2px solid #FFD700;border-radius:10px;resize:vertical;"></textarea>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <h3>💰 本周已赚</h3>
+                        <div class="amount" id="totalEarned">0 枚</div>
+                        <div class="coin-display" id="earnedCoins"></div>
+                        <p style="color:#999;font-size:0.9em;">每天最多10枚（奖励另算）</p>
+                    </div>
+                    <div class="stat-box" style="background:linear-gradient(135deg, #E8F5E9 0%, #C8E6C9 100%);border-color:#4CAF50;">
+                        <h3 style="color:#2E7D32;">📊 完成进度</h3>
+                        <div class="amount" id="completionRate">0%</div>
+                        <p style="color:#999;font-size:0.9em;">9任务×7天（奖励不计入）</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 豚豚银行 -->
+        <div id="bank" class="content-section">
+            <div class="plan-section">
+                <h3>💡 下周赚钱计划（周日制定）</h3>
+                <p style="margin-bottom:10px;color:#666;">我想重点挑战（可多选）：</p>
+                <div class="plan-grid">
+                    <div class="plan-item" onclick="togglePlan(this)">🛏️ 自理</div>
+                    <div class="plan-item" onclick="togglePlan(this)">⚡ 不拖拉</div>
+                    <div class="plan-item" onclick="togglePlan(this)">🤸 运动</div>
+                    <div class="plan-item" onclick="togglePlan(this)">📖 学习</div>
+                </div>
+                <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:15px;">
+                    <span>预计能赚：<input type="number" id="planEarn" style="width:60px;padding:5px;border:2px solid #90EE90;border-radius:5px;text-align:center;"> 枚</span>
+                    <span>想存：<input type="number" id="planSave" style="width:60px;padding:5px;border:2px solid #FFD700;border-radius:5px;text-align:center;"> 枚</span>
+                    <span>想花：<input type="number" id="planSpend" style="width:60px;padding:5px;border:2px solid #FFB6C1;border-radius:5px;text-align:center;"> 枚</span>
+                    <span>想分享：<input type="number" id="planShare" style="width:60px;padding:5px;border:2px solid #DDA0DD;border-radius:5px;text-align:center;"> 枚</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">🏦 分配我的收入</div>
+                <div class="bank-grid">
+                    <div class="piggy-bank spend">
+                        <h3>🛒 消费罐</h3>
+                        <div class="piggy-icon">🐷</div>
+                        <p>买快乐</p>
+                        <div class="amount" id="spendAmount">0 枚</div>
+                        <div class="bank-controls">
+                            <button class="btn btn-add" onclick="updateBank('spend', 1)">+</button>
+                            <button class="btn btn-sub" onclick="updateBank('spend', -1)">-</button>
+                        </div>
+                    </div>
+                    <div class="piggy-bank save">
+                        <h3>🏦 储蓄罐</h3>
+                        <div class="piggy-icon">🏦</div>
+                        <p>存起来</p>
+                        <div class="amount" id="saveAmount">0 枚</div>
+                        <div class="bank-controls">
+                            <button class="btn btn-add" onclick="updateBank('save', 1)">+</button>
+                            <button class="btn btn-sub" onclick="updateBank('save', -1)">-</button>
+                        </div>
+                    </div>
+                    <div class="piggy-bank share">
+                        <h3>❤️ 分享罐</h3>
+                        <div class="piggy-icon">❤️</div>
+                        <p>帮助别人</p>
+                        <div class="amount" id="shareAmount">0 枚</div>
+                        <div class="bank-controls">
+                            <button class="btn btn-add" onclick="updateBank('share', 1)">+</button>
+                            <button class="btn btn-sub" onclick="updateBank('share', -1)">-</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="goal-section">
+                <div class="card-title" style="margin-bottom:10px;">🎯 我的储蓄目标</div>
+                <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:20px;">
+                    <div style="flex:1;min-width:200px;">
+                        <label style="display:block;margin-bottom:5px;color:#666;">我想买：</label>
+                        <input type="text" id="goalItem" placeholder="例如：新手工盒" style="width:100%;padding:10px;border:2px solid #FFD700;border-radius:10px;font-size:1em;">
+                    </div>
+                    <div>
+                        <label style="display:block;margin-bottom:5px;color:#666;">需要：</label>
+                        <input type="number" id="goalTotal" value="15" style="width:80px;padding:10px;border:2px solid #FFD700;border-radius:10px;text-align:center;font-size:1.2em;"> 枚
+                    </div>
+                    <div>
+                        <label style="display:block;margin-bottom:5px;color:#666;">已有：</label>
+                        <input type="number" id="goalCurrent" value="0" style="width:80px;padding:10px;border:2px solid #90EE90;border-radius:10px;text-align:center;font-size:1.2em;" readonly> 枚
+                    </div>
+                </div>
+                <div class="progress-bar" id="progressBar"></div>
+                <p style="text-align:center;color:#B8860B;font-weight:bold;margin-top:10px;">还差 <span id="goalRemaining">15</span> 枚就能买到啦！</p>
+            </div>
+
+            <div class="card">
+                <div class="card-title">📝 消费记录 - 我的满足感</div>
+                <table class="record-table">
+                    <thead>
+                        <tr><th>日期</th><th>我买了什么</th><th>花了多少</th><th>满足感 ⭐</th></tr>
+                    </thead>
+                    <tbody id="expenseTable">
+                        <tr>
+                            <td><input type="date" style="border:1px solid #ddd;padding:5px;border-radius:5px;"></td>
+                            <td><input type="text" placeholder="画出来或写出来" style="width:100%;border:1px solid #ddd;padding:5px;border-radius:5px;"></td>
+                            <td>
+                                <select style="border:1px solid #ddd;padding:5px;border-radius:5px;"><option>1枚</option><option>2枚</option><option>3枚</option><option>4枚</option><option>5枚</option></select>
+                            </td>
+                            <td>
+                                <div class="satisfaction-options">
+                                    <label class="sat-5"><input type="radio" name="sat1" value="5"> 😄超满足</label>
+                                    <label class="sat-4"><input type="radio" name="sat1" value="4"> 😊很满意</label>
+                                    <label class="sat-3"><input type="radio" name="sat1" value="3"> 😐还可以</label>
+                                    <label class="sat-2"><input type="radio" name="sat1" value="2"> 😕一般般</label>
+                                    <label class="sat-1"><input type="radio" name="sat1" value="1"> 😔不太值</label>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <button class="btn btn-add" onclick="addExpenseRow()" style="margin-top:10px;">+ 添加记录</button>
+                <div style="margin-top:15px;padding:15px;background:#FFF8E1;border-radius:10px;border-left:4px solid #FFD700;font-size:0.9em;">
+                    <strong>💡 满足感小贴士：</strong><br>
+                    😄 <strong>超满足</strong>=太棒了下次还想买 | 😊 <strong>很满意</strong>=钱花得值很开心<br>
+                    😐 <strong>还可以</strong>=一般般没特别开心 | 😕 <strong>一般般</strong>=有点后悔下次要考虑<br>
+                    😔 <strong>不太值</strong>=买完后难过下次不买了
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. 财商课堂 -->
+        <div id="lesson" class="content-section">
+            <div class="card">
+                <div class="card-title">📚 财商小课堂</div>
+                <div class="lesson-grid">
+                    <div class="lesson-card earn">
+                        <div class="lesson-icon">💰</div>
+                        <div class="lesson-title">赚钱</div>
+                        <div class="lesson-desc">钱是通过工作换来的<br>我努力就有收获</div>
+                        <textarea class="lesson-input" placeholder="本周我通过____赚钱，我做到了："></textarea>
+                    </div>
+                    <div class="lesson-card spend">
+                        <div class="lesson-icon">🛒</div>
+                        <div class="lesson-title">花钱</div>
+                        <div class="lesson-desc">花钱是选择<br>我要想清楚再决定</div>
+                        <textarea class="lesson-input" placeholder="这周我买____，因为____："></textarea>
+                    </div>
+                    <div class="lesson-card save">
+                        <div class="lesson-icon">🏦</div>
+                        <div class="lesson-title">储蓄</div>
+                        <div class="lesson-desc">存起来以后用<br>延迟满足更快乐</div>
+                        <textarea class="lesson-input" placeholder="我在为____存钱，已经存了____枚："></textarea>
+                    </div>
+                    <div class="lesson-card share">
+                        <div class="lesson-icon">❤️</div>
+                        <div class="lesson-title">分享</div>
+                        <div class="lesson-desc">帮助需要帮助的人<br>钱可以传递爱心</div>
+                        <textarea class="lesson-input" placeholder="这周我用钱帮助了____："></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="reflection-area">
+                <div class="card-title" style="margin-bottom:20px;">🤔 本周财商小反思</div>
+                <div class="reflection-question">
+                    <label>1. 这周我赚的最开心的一次是因为：</label>
+                    <input type="text" class="reflection-input" placeholder="例如：我完成了100下跳跃，感觉身体很强壮！">
+                </div>
+                <div class="reflection-question">
+                    <label>2. 这周我花的最值得的一笔钱是：</label>
+                    <input type="text" class="reflection-input" placeholder="例如：买了新彩笔，画了漂亮的画">
+                </div>
+                <div class="reflection-question">
+                    <label>3. 下周我想存更多钱，我的计划是：</label>
+                    <input type="text" class="reflection-input" placeholder="例如：每天认真完成所有任务">
+                </div>
+            </div>
+
+            <div class="parent-note">
+                <div class="card-title">💌 爸爸妈妈的话</div>
+                <textarea style="width:100%;min-height:100px;padding:15px;border:2px solid #F48FB1;border-radius:10px;font-size:1.1em;resize:vertical;" placeholder="亲爱的豚豚，这周你做得真棒！特别是......"></textarea>
+            </div>
+        </div>
+
+        <!-- 4. 周总结 -->
+        <div id="summary" class="content-section">
+            <div class="weekly-summary">
+                <div class="summary-emoji" id="summaryEmoji">🏆</div>
+                <div class="summary-text">
+                    第 <span id="summaryWeek">1</span> 周，豚豚赚了 <span id="summaryCoins" style="color:#FF69B4;font-size:1.5em;">0</span> 枚币！<br>
+                    完成了 <span id="summaryPercent">0</span>% 的任务（不含奖励）<br>
+                    <span id="summaryComment" style="color:#666;">继续加油！</span>
+                </div>
+                <div style="margin:20px 0;">
+                    <div style="font-size:1.1em;margin-bottom:10px;color:#666;">本周最棒的时刻：</div>
+                    <textarea id="bestMoment" placeholder="例如：周五完成了所有任务，感觉超级棒！" style="width:80%;padding:15px;border:2px solid #FFB6C1;border-radius:15px;font-size:1em;"></textarea>
+                </div>
+                <button class="share-btn" onclick="alert('截图保存，分享给家人吧！')">🎨 生成成就海报</button>
+            </div>
+        </div>
+
+        <!-- 5. 历史统计 -->
+        <div id="history" class="content-section">
+            <div class="card">
+                <div class="history-tabs">
+                    <button class="history-tab active" onclick="showHistory('week')">按周查看</button>
+                    <button class="history-tab" onclick="showHistory('month')">按月统计</button>
+                </div>
+
+                <!-- 筛选器 -->
+                <div class="history-filter">
+                    <label>📅 筛选：</label>
+                    <select id="filterYear" onchange="loadHistory()">
+                        <option value="">全部年份</option>
+                    </select>
+                    <select id="filterMonth" onchange="loadHistory()">
+                        <option value="">全部月份</option>
+                        <option value="1">1月</option>
+                        <option value="2">2月</option>
+                        <option value="3">3月</option>
+                        <option value="4">4月</option>
+                        <option value="5">5月</option>
+                        <option value="6">6月</option>
+                        <option value="7">7月</option>
+                        <option value="8">8月</option>
+                        <option value="9">9月</option>
+                        <option value="10">10月</option>
+                        <option value="11">11月</option>
+                        <option value="12">12月</option>
+                    </select>
+                    <button onclick="exportData()">📥 导出数据</button>
+                </div>
+
+                <div id="weekHistory">
+                    <div id="historyList"><p style="color:#999;text-align:center;padding:40px;">暂无记录，开始打卡后会自动显示</p></div>
+                </div>
+                <div id="monthHistory" style="display:none;">
+                    <div class="month-summary">
+                        <h3>📈 月度统计</h3>
+                        <div id="monthStats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px;margin-top:15px;">
+                            <div style="text-align:center;padding:15px;background:#fff;border-radius:10px;">
+                                <div style="font-size:2em;color:#4CAF50;" id="monthTotalChecks">0</div>
+                                <div>总打卡次数</div>
+                            </div>
+                            <div style="text-align:center;padding:15px;background:#fff;border-radius:10px;">
+                                <div style="font-size:2em;color:#FFD700;" id="monthTotalCoins">0</div>
+                                <div>总赚取币数</div>
+                            </div>
+                            <div style="text-align:center;padding:15px;background:#fff;border-radius:10px;">
+                                <div style="font-size:2em;color:#2196F3;" id="monthAvgRate">0%</div>
+                                <div>平均完成率</div>
+                            </div>
+                            <div style="text-align:center;padding:15px;background:#fff;border-radius:10px;">
+                                <div style="font-size:2em;color:#FF69B4;" id="monthActiveDays">0</div>
+                                <div>活跃天数</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <button class="print-btn" onclick="window.print()">🖨️ 打印</button>
+
+    <script>
+        // ==================== Firebase配置 ====================
+        // ⚠️ 重要：请替换为您的Firebase项目配置
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        // ==================== 全局变量 ====================
+        let db = null;
+        let isOnline = false;
+        let currentWeek = 1;
+        let currentWeekStartDate = null;
+        let checkData = {};
+        let bankData = { spend: 0, save: 0, share: 0 };
+
+        // ==================== 初始化 ====================
+        window.onload = function() {
+            initFirebase();
+            loadFromLocalStorage();
+            initDateSelector();
+            updateStats();
+            initProgressBar();
+            initYearFilter();
+        };
+
+        // ==================== Firebase初始化 ====================
+        function initFirebase() {
+            try {
+                if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+                    firebase.initializeApp(firebaseConfig);
+                    db = firebase.firestore();
+
+                    db.collection("checkins").limit(1).get()
+                        .then(() => {
+                            isOnline = true;
+                            updateDbStatus(true);
+                            loadFromCloud();
+                            console.log("Firebase连接成功");
+                        })
+                        .catch((error) => {
+                            console.log("Firebase连接失败，使用离线模式:", error);
+                            updateDbStatus(false);
+                        });
+                } else {
+                    console.log("未配置Firebase，使用离线模式");
+                    updateDbStatus(false);
+                }
+            } catch (e) {
+                console.log("Firebase初始化失败:", e);
+                updateDbStatus(false);
+            }
+        }
+
+        function updateDbStatus(online) {
+            const statusEl = document.getElementById("dbStatus");
+            if (online) {
+                statusEl.className = "db-status online";
+                statusEl.textContent = "已连接云端";
+            } else {
+                statusEl.className = "db-status offline";
+                statusEl.textContent = "离线模式";
+            }
+        }
+
+        // ==================== 日期选择功能 ====================
+        function initDateSelector() {
+            const savedDate = localStorage.getItem('tuntun_week_start_date');
+            if (savedDate) {
+                document.getElementById('weekStartDate').value = savedDate;
+                currentWeekStartDate = new Date(savedDate);
+            } else {
+                const today = new Date();
+                const monday = getMonday(today);
+                const dateStr = formatDateForInput(monday);
+                document.getElementById('weekStartDate').value = dateStr;
+                currentWeekStartDate = monday;
+            }
+            updateWeekDates();
+        }
+
+        function getMonday(date) {
+            const d = new Date(date);
+            const day = d.getDay();
+            const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+            d.setDate(diff);
+            d.setHours(0, 0, 0, 0);
+            return d;
+        }
+
+        function formatDateForInput(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function formatDateDisplay(date) {
+            const month = date.getMonth() + 1;
+            const day = date.getDate();
+            return `${month}/${day}`;
+        }
+
+        function setToday() {
+            const today = new Date();
+            const monday = getMonday(today);
+            const dateStr = formatDateForInput(monday);
+            document.getElementById('weekStartDate').value = dateStr;
+            updateWeekDates();
+        }
+
+        function updateWeekDates() {
+            const dateInput = document.getElementById('weekStartDate').value;
+            if (!dateInput) return;
+
+            currentWeekStartDate = new Date(dateInput);
+            localStorage.setItem('tuntun_week_start_date', dateInput);
+
+            const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+            days.forEach((dayId, index) => {
+                const date = new Date(currentWeekStartDate);
+                date.setDate(date.getDate() + index);
+                const displayEl = document.getElementById(`date-${dayId}`);
+                if (displayEl) {
+                    displayEl.textContent = formatDateDisplay(date);
+                }
+            });
+
+            saveWeekData();
+
+            if (isOnline && db) {
+                const weekData = {
+                    weekNum: currentWeek,
+                    startDate: dateInput,
+                    year: currentWeekStartDate.getFullYear(),
+                    month: currentWeekStartDate.getMonth() + 1,
+                    updatedAt: new Date().toISOString()
+                };
+                db.collection("weeks").doc(`week_${currentWeek}`).set(weekData);
+            }
+        }
+
+        function getDateForDay(dayName) {
+            if (!currentWeekStartDate) return null;
+            const dayIndex = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'].indexOf(dayName);
+            if (dayIndex === -1) return null;
+            const date = new Date(currentWeekStartDate);
+            date.setDate(date.getDate() + dayIndex);
+            return date;
+        }
+
+        // ==================== 导航切换 ====================
+        function showSection(id) {
+            document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            event.target.classList.add('active');
+            if (id === 'summary') updateSummary();
+            if (id === 'history') loadHistory();
+        }
+
+        // ==================== 打卡功能 ====================
+        function toggleCheck(cell) {
+            const task = cell.dataset.task;
+            const day = cell.dataset.day;
+            const coins = parseInt(cell.dataset.coins);
+            const countInProgress = parseInt(cell.dataset.count);
+            const key = `${currentWeek}-${task}-${day}`;
+
+            const taskDate = getDateForDay(day);
+            const dateStr = taskDate ? formatDateForInput(taskDate) : null;
+
+            if (cell.classList.contains('checked')) {
+                cell.classList.remove('checked');
+                delete checkData[key];
+            } else {
+                cell.classList.add('checked');
+                checkData[key] = {
+                    week: currentWeek,
+                    task: task,
+                    day: day,
+                    date: dateStr,
+                    year: taskDate ? taskDate.getFullYear() : null,
+                    month: taskDate ? taskDate.getMonth() + 1 : null,
+                    dayOfMonth: taskDate ? taskDate.getDate() : null,
+                    coins: coins,
+                    countInProgress: countInProgress,
+                    timestamp: new Date().toISOString(),
+                    completed: true
+                };
+            }
+
+            localStorage.setItem('tuntun_schedule', JSON.stringify(checkData));
+
+            if (isOnline && db) {
+                db.collection("checkins").doc(key).set(checkData[key])
+                    .then(() => console.log("打卡已同步到云端"))
+                    .catch(err => console.error("同步失败:", err));
+            }
+
+            updateStats();
+        }
+
+        function addCorrection() {
+            const day = document.getElementById('correctDay').value;
+            const task = document.getElementById('correctTask').value;
+            const reason = document.getElementById('correctReason').value;
+
+            document.querySelectorAll('.check-cell').forEach(cell => {
+                if (cell.dataset.day === day && cell.dataset.task === task && !cell.classList.contains('checked')) {
+                    const key = `${currentWeek}-${task}-${day}`;
+
+                    toggleCheck(cell);
+
+                    if (checkData[key]) {
+                        checkData[key].isCorrection = true;
+                        checkData[key].correctionReason = reason || '诚实修正';
+                        checkData[key].correctedAt = new Date().toISOString();
+
+                        localStorage.setItem('tuntun_schedule', JSON.stringify(checkData));
+
+                        if (isOnline && db) {
+                            db.collection("checkins").doc(key).update({
+                                isCorrection: true,
+                                correctionReason: reason || '诚实修正',
+                                correctedAt: new Date().toISOString()
+                            });
+                        }
+                    }
+
+                    alert('已补上打卡！诚实面对自己很棒 👍');
+                }
+            });
+        }
+
+        // ==================== 统计功能 ====================
+        function updateStats() {
+            let total = 0, completed = 0, totalCells = 0;
+
+            document.querySelectorAll('.check-cell').forEach(cell => {
+                const key = `${currentWeek}-${cell.dataset.task}-${cell.dataset.day}`;
+                const countInProgress = parseInt(cell.dataset.count);
+
+                if (countInProgress === 1) totalCells++;
+
+                if (checkData[key]?.completed) {
+                    total += checkData[key].coins;
+                    if (countInProgress === 1) completed++;
+                }
+            });
+
+            document.getElementById('totalEarned').textContent = total + ' 枚';
+            document.getElementById('completionRate').textContent = totalCells > 0 ? Math.round((completed/totalCells)*100) + '%' : '0%';
+            document.getElementById('goalCurrent').value = total;
+            updateGoal();
+
+            const coinDisplay = document.getElementById('earnedCoins');
+            coinDisplay.innerHTML = '';
+            for (let i = 0; i < Math.min(total, 20); i++) {
+                const coin = document.createElement('div');
+                coin.className = 'coin earned';
+                coin.textContent = '1';
+                coinDisplay.appendChild(coin);
+            }
+            if (total > 20) {
+                const more = document.createElement('div');
+                more.className = 'coin';
+                more.style.background = '#ddd';
+                more.textContent = '+' + (total - 20);
+                coinDisplay.appendChild(more);
+            }
+        }
+
+        function updateSummary() {
+            let total = 0, completed = 0, totalCells = 0;
+
+            Object.values(checkData).forEach(item => {
+                if (item.week === currentWeek && item.completed) {
+                    total += item.coins;
+                }
+            });
+
+            document.querySelectorAll('.check-cell').forEach(cell => {
+                const key = `${currentWeek}-${cell.dataset.task}-${cell.dataset.day}`;
+                const countInProgress = parseInt(cell.dataset.count);
+                if (countInProgress === 1) {
+                    totalCells++;
+                    if (checkData[key]?.completed) completed++;
+                }
+            });
+
+            const percent = totalCells > 0 ? Math.round((completed/totalCells)*100) : 0;
+
+            document.getElementById('summaryWeek').textContent = currentWeek;
+            document.getElementById('summaryCoins').textContent = total;
+            document.getElementById('summaryPercent').textContent = percent;
+
+            let comment = "继续加油！";
+            let emoji = "🏆";
+            if (percent >= 90) { comment = "太棒了，你是超级冠军！"; emoji = "🌟"; }
+            else if (percent >= 80) { comment = "太棒了，你是冠军！"; emoji = "🏆"; }
+            else if (percent >= 60) { comment = "做得非常好！"; emoji = "🎉"; }
+            else if (percent >= 40) { comment = "进步明显，继续加油！"; emoji = "💪"; }
+            else if (percent >= 20) { comment = "好的开始，再接再厉！"; emoji = "🌱"; }
+
+            document.getElementById('summaryComment').textContent = comment;
+            document.getElementById('summaryEmoji').textContent = emoji;
+        }
+
+        // ==================== 数据持久化 ====================
+        function loadFromLocalStorage() {
+            const saved = localStorage.getItem('tuntun_schedule');
+            if (saved) {
+                try {
+                    checkData = JSON.parse(saved);
+                    renderChecks();
+                } catch (e) {
+                    console.error("加载数据失败:", e);
+                    checkData = {};
+                }
+            }
+
+            const week = localStorage.getItem('tuntun_week');
+            if (week) {
+                currentWeek = parseInt(week);
+                document.getElementById('weekNum').value = currentWeek;
+            }
+
+            const savedBank = localStorage.getItem('tuntun_bank');
+            if (savedBank) {
+                try {
+                    bankData = JSON.parse(savedBank);
+                    updateBankDisplay();
+                } catch (e) {
+                    console.error("加载银行数据失败:", e);
+                }
+            }
+        }
+
+        function renderChecks() {
+            document.querySelectorAll('.check-cell').forEach(cell => {
+                const key = `${currentWeek}-${cell.dataset.task}-${cell.dataset.day}`;
+                if (checkData[key]?.completed) {
+                    cell.classList.add('checked');
+                } else {
+                    cell.classList.remove('checked');
+                }
+            });
+        }
+
+        function saveWeekNum() {
+            currentWeek = parseInt(document.getElementById('weekNum').value);
+            localStorage.setItem('tuntun_week', currentWeek);
+
+            document.querySelectorAll('.check-cell').forEach(c => c.classList.remove('checked'));
+
+            renderChecks();
+            updateStats();
+            updateWeekDates();
+        }
+
+        function saveWeekData() {
+            const weekData = {
+                weekNum: currentWeek,
+                startDate: currentWeekStartDate ? formatDateForInput(currentWeekStartDate) : null,
+                updatedAt: new Date().toISOString()
+            };
+            localStorage.setItem(`tuntun_week_${currentWeek}_data`, JSON.stringify(weekData));
+        }
+
+        function loadFromCloud() {
+            if (!db) return;
+
+            db.collection("checkins").get()
+                .then(snapshot => {
+                    let cloudData = {};
+                    snapshot.forEach(doc => {
+                        cloudData[doc.id] = doc.data();
+                    });
+
+                    checkData = { ...checkData, ...cloudData };
+                    localStorage.setItem('tuntun_schedule', JSON.stringify(checkData));
+                    renderChecks();
+                    updateStats();
+                    console.log("已从云端加载数据");
+                })
+                .catch(err => console.error("加载云端数据失败:", err));
+
+            db.collection("weeks").get()
+                .then(snapshot => {
+                    snapshot.forEach(doc => {
+                        const data = doc.data();
+                        if (data.weekNum === currentWeek && data.startDate) {
+                            document.getElementById('weekStartDate').value = data.startDate;
+                            currentWeekStartDate = new Date(data.startDate);
+                            updateWeekDates();
+                        }
+                    });
+                });
+        }
+
+        // ==================== 历史记录 ====================
+        function initYearFilter() {
+            const yearSelect = document.getElementById('filterYear');
+            const currentYear = new Date().getFullYear();
+            for (let y = currentYear; y >= currentYear - 5; y--) {
+                const option = document.createElement('option');
+                option.value = y;
+                option.textContent = y + '年';
+                yearSelect.appendChild(option);
+            }
+        }
+
+        function loadHistory() {
+            const list = document.getElementById('historyList');
+            const filterYear = document.getElementById('filterYear').value;
+            const filterMonth = document.getElementById('filterMonth').value;
+
+            let filteredData = Object.values(checkData).filter(item => item.completed);
+
+            if (filterYear) {
+                filteredData = filteredData.filter(item => item.year === parseInt(filterYear));
+            }
+            if (filterMonth) {
+                filteredData = filteredData.filter(item => item.month === parseInt(filterMonth));
+            }
+
+            const history = {};
+            filteredData.forEach(item => {
+                const dateKey = item.date || (item.timestamp ? item.timestamp.split('T')[0] : '未知');
+                if (!history[dateKey]) {
+                    history[dateKey] = { coins: 0, tasks: [] };
+                }
+                history[dateKey].coins += item.coins;
+                history[dateKey].tasks.push(item.task);
+            });
+
+            updateMonthStats(filteredData);
+
+            if (Object.keys(history).length === 0) {
+                list.innerHTML = '<p style="color:#999;text-align:center;padding:40px;">该时段暂无记录</p>';
+                return;
+            }
+
+            let html = '';
+            Object.entries(history)
+                .sort((a, b) => new Date(b[0]) - new Date(a[0]))
+                .forEach(([date, data]) => {
+                    const dateObj = new Date(date);
+                    const dateStr = isNaN(dateObj) ? date : `${dateObj.getFullYear()}年${dateObj.getMonth()+1}月${dateObj.getDate()}日`;
+                    const tasksStr = [...new Set(data.tasks)].join('、');
+                    html += `
+                        <div class="history-item">
+                            <div>
+                                <span class="history-date">${dateStr}</span>
+                                <span style="color:#999;font-size:0.85em;margin-left:10px;">${tasksStr}</span>
+                            </div>
+                            <span class="history-coins">+${data.coins} 枚</span>
+                        </div>
+                    `;
+                });
+            list.innerHTML = html;
+        }
+
+        function updateMonthStats(filteredData) {
+            const totalChecks = filteredData.length;
+            const totalCoins = filteredData.reduce((sum, item) => sum + item.coins, 0);
+            const activeDays = new Set(filteredData.map(item => item.date)).size;
+            const weeks = new Set(filteredData.map(item => item.week)).size;
+            const avgRate = weeks > 0 ? Math.round((totalChecks / (weeks * 63)) * 100) : 0;
+
+            document.getElementById('monthTotalChecks').textContent = totalChecks;
+            document.getElementById('monthTotalCoins').textContent = totalCoins;
+            document.getElementById('monthAvgRate').textContent = avgRate + '%';
+            document.getElementById('monthActiveDays').textContent = activeDays;
+        }
+
+        function showHistory(type) {
+            document.querySelectorAll('.history-tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('weekHistory').style.display = type === 'week' ? 'block' : 'none';
+            document.getElementById('monthHistory').style.display = type === 'month' ? 'block' : 'none';
+        }
+
+        function exportData() {
+            const data = {
+                exportTime: new Date().toISOString(),
+                checkData: checkData,
+                bankData: bankData,
+                currentWeek: currentWeek,
+                weekStartDate: currentWeekStartDate ? formatDateForInput(currentWeekStartDate) : null
+            };
+
+            const dataStr = JSON.stringify(data, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `豚豚成长计划_${new Date().toLocaleDateString()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // ==================== 银行功能 ====================
+        function updateBank(type, change) {
+            bankData[type] += change;
+            if (bankData[type] < 0) bankData[type] = 0;
+
+            updateBankDisplay();
+
+            localStorage.setItem('tuntun_bank', JSON.stringify(bankData));
+
+            if (isOnline && db) {
+                db.collection("bank").doc("current").set(bankData);
+            }
+        }
+
+        function updateBankDisplay() {
+            document.getElementById('spendAmount').textContent = bankData.spend + ' 枚';
+            document.getElementById('saveAmount').textContent = bankData.save + ' 枚';
+            document.getElementById('shareAmount').textContent = bankData.share + ' 枚';
+        }
+
+        function togglePlan(el) {
+            el.classList.toggle('selected');
+        }
+
+        // ==================== 储蓄目标 ====================
+        function initProgressBar() {
+            updateGoal();
+            document.getElementById('goalTotal')?.addEventListener('change', updateGoal);
+        }
+
+        function updateGoal() {
+            const total = parseInt(document.getElementById('goalTotal').value) || 15;
+            const current = parseInt(document.getElementById('goalCurrent').value) || 0;
+            const remaining = Math.max(0, total - current);
+            document.getElementById('goalRemaining').textContent = remaining;
+
+            const progressBar = document.getElementById('progressBar');
+            progressBar.innerHTML = '';
+            for (let i = 1; i <= total; i++) {
+                const step = document.createElement('div');
+                step.className = 'progress-step';
+                step.textContent = i;
+                if (i <= current) step.classList.add('completed');
+                progressBar.appendChild(step);
+            }
+        }
+
+        // ==================== 消费记录 ====================
+        let expenseCount = 1;
+        function addExpenseRow() {
+            expenseCount++;
+            const tbody = document.getElementById('expenseTable');
+            const newRow = document.createElement('tr');
+            newRow.innerHTML = `
+                <td><input type="date" style="border:1px solid #ddd;padding:5px;border-radius:5px;"></td>
+                <td><input type="text" placeholder="画出来或写出来" style="width:100%;border:1px solid #ddd;padding:5px;border-radius:5px;"></td>
+                <td>
+                    <select style="border:1px solid #ddd;padding:5px;border-radius:5px;">
+                        <option>1枚</option><option>2枚</option><option>3枚</option><option>4枚</option><option>5枚</option>
+                    </select>
+                </td>
+                <td>
+                    <div class="satisfaction-options">
+                        <label class="sat-5"><input type="radio" name="sat${expenseCount}" value="5"> 😄超满足</label>
+                        <label class="sat-4"><input type="radio" name="sat${expenseCount}" value="4"> 😊很满意</label>
+                        <label class="sat-3"><input type="radio" name="sat${expenseCount}" value="3"> 😐还可以</label>
+                        <label class="sat-2"><input type="radio" name="sat${expenseCount}" value="2"> 😕一般般</label>
+                        <label class="sat-1"><input type="radio" name="sat${expenseCount}" value="1"> 😔不太值</label>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(newRow);
+        }
+
+        // ==================== 定期同步 ====================
+        setInterval(() => {
+            if (isOnline && db) {
+                console.log("定期同步检查...");
+            }
+        }, 30000);
+
+        window.addEventListener('beforeunload', () => {
+            localStorage.setItem('tuntun_schedule', JSON.stringify(checkData));
+            localStorage.setItem('tuntun_bank', JSON.stringify(bankData));
+        });
+    </script>
+</body>
+</html>
